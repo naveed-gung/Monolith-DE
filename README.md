@@ -23,9 +23,7 @@
 
 <p align="center"><img src="docs/img/library.png" width="1000" alt="Monolith Desktop library with coral controls and sidebar navigation"></p>
 
-Monolith plays audio from your own files. Importing indexes their paths and metadata;
-it does not move or modify the originals. Favorites, playlists and playback settings
-live locally in SQLite. No account, cloud sync, or telemetry service.
+Monolith Desktop is a native, privacy-first desktop music player for your own audio files — built in Rust with Slint — where importing simply indexes paths and metadata into a local SQLite library without moving, modifying, or uploading anything, offering automatic folder watching, favorites and playlists with M3U/PLS support, local search and sorting, full playback with seek, shuffle, volume and artwork, optional downloads via your own yt-dlp/FFmpeg, secure Wi-Fi and Bluetooth sharing with explicit approval, and a quiet coral interface with dark/light modes, guided tour, and Windows media-key, tray and acrylic integration, with no account, cloud sync, or telemetry.
 
 ## Preview
 
