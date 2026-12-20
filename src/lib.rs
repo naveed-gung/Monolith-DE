@@ -1,5 +1,6 @@
 pub mod bluetooth;
 pub mod crash;
+pub mod display;
 pub mod identity;
 pub mod identity_data;
 pub mod inbox;

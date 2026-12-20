@@ -164,7 +164,7 @@ export component PlayerBar inherits Rectangle {
             art-focus := FocusScope {
                 width: 0px; enabled: root.current-id >= 0;
                 key-pressed(event) => {
-                    if event.text == " " || event.text == "\n" { root.open-expanded(); return accept; }
+                    if event.text == "\n" { root.open-expanded(); return accept; }
                     return reject;
                 }
             }
@@ -177,7 +177,7 @@ export component PlayerBar inherits Rectangle {
             accessible-label: "Open player for " + root.current-title;
             accessible-action-default => { root.open-expanded(); }
             key-pressed(event) => {
-                if event.text == " " || event.text == "\n" { root.open-expanded(); return accept; }
+                if event.text == "\n" { root.open-expanded(); return accept; }
                 return reject;
             }
             Rectangle {
@@ -185,10 +185,14 @@ export component PlayerBar inherits Rectangle {
                 border-width: title-target.has-focus ? 1px : 0px;
                 border-color: Theme.accent;
             }
-            VerticalLayout {
-                alignment: center; spacing: 2px;
-                Text { text: root.current-title; color: Theme.foreground; font-size: Theme.type-body; font-weight: 600; overflow: elide; }
-                Text { text: root.current-artist; color: Theme.secondary; font-size: Theme.type-label; overflow: elide; }
+            // Clipped: right-to-left titles elide past the left edge otherwise.
+            Rectangle {
+                clip: true;
+                VerticalLayout {
+                    alignment: center; spacing: 2px;
+                    Text { text: root.current-title; color: Theme.foreground; font-size: Theme.type-body; font-weight: 600; overflow: elide; }
+                    Text { text: root.current-artist; color: Theme.secondary; font-size: Theme.type-label; overflow: elide; }
+                }
             }
             TouchArea {
                 enabled: root.current-id >= 0; mouse-cursor: pointer;
@@ -224,7 +228,7 @@ export component PlayerBar inherits Rectangle {
         height: root.tiny ? 24px : 26px;
         spacing: 9px;
         cross-axis-alignment: center;
-        Text { text: root.elapsed; font-family: "Consolas"; width: 36px; color: Theme.muted; font-size: Theme.type-caption; horizontal-alignment: right; visible: !root.tiny; }
+        Text { text: root.elapsed; font-family: Theme.font-mono; width: 36px; color: Theme.muted; font-size: Theme.type-caption; horizontal-alignment: right; visible: !root.tiny; }
         Slider {
             minimum: 0;
             maximum: max(root.duration, 1);
@@ -236,7 +240,7 @@ export component PlayerBar inherits Rectangle {
             value-text: root.elapsed + " of " + root.total-time;
             changed(value) => { root.seek(value); }
         }
-        Text { text: root.total-time; font-family: "Consolas"; width: 36px; color: Theme.muted; font-size: Theme.type-caption; visible: !root.tiny; }
+        Text { text: root.total-time; font-family: Theme.font-mono; width: 36px; color: Theme.muted; font-size: Theme.type-caption; visible: !root.tiny; }
     }
     HorizontalLayout {
         visible: !root.tiny;
@@ -357,7 +361,7 @@ export component ExpandedPlayer inherits Rectangle {
                     HorizontalLayout {
                         width: 100%;
                         spacing: root.compact ? 5px : 9px;
-                        Text { text: root.elapsed; font-family: "Consolas"; width: root.compact ? 34px : 44px; color: Theme.muted; font-size: Theme.type-label; horizontal-alignment: right; }
+                        Text { text: root.elapsed; font-family: Theme.font-mono; width: root.compact ? 34px : 44px; color: Theme.muted; font-size: Theme.type-label; horizontal-alignment: right; }
                         Slider {
                             minimum: 0;
                             maximum: max(root.duration, 1);
@@ -369,7 +373,7 @@ export component ExpandedPlayer inherits Rectangle {
                             value-text: root.elapsed + " of " + root.total-time;
                             changed(value) => { root.seek(value); }
                         }
-                        Text { text: root.total-time; font-family: "Consolas"; width: root.compact ? 34px : 44px; color: Theme.muted; font-size: Theme.type-label; }
+                        Text { text: root.total-time; font-family: Theme.font-mono; width: root.compact ? 34px : 44px; color: Theme.muted; font-size: Theme.type-label; }
                     }
                     Transport {
                         // The expanded view has room, so the controls can be

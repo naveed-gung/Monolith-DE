@@ -2,7 +2,7 @@ import { SharePage, SharingState } from "nearby.slint";
 import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { NavItem, StatusBar, IconButton, SquareImage } from "controls.slint";
-import { TrackRow, LibraryPage } from "library.slint";
+import { TrackRow, PlaylistCard, LibraryPage } from "library.slint";
 import { PlayerBar, ExpandedPlayer } from "player.slint";
 import { DownloadsPage } from "downloads.slint";
 import { SettingsPage } from "settings.slint";
@@ -18,6 +18,10 @@ export component AppShell inherits FocusScope {
     height: root.viewport-height;
     in-out property <int> selected-page: 0;
     in property <[TrackRow]> tracks;
+    in property <[PlaylistCard]> playlist-cards;
+    in-out property <bool> collection-open: false;
+    private property <bool> want-search-focus: false;
+    callback play-collection(int, bool);
     in property <[int]> playlist-ids: [0, -1];
     in property <[string]> playlists: ["All music", "Favorites"];
     in-out property <int> playlist-index: 0;
@@ -265,6 +269,30 @@ export component AppShell inherits FocusScope {
         if root.guide-open { return coach.handle-key(event); }
         if root.selecting && event.text == Key.Escape { root.selecting = false; root.clear-selection(); return accept; }
         if root.selecting && event.modifiers.control && event.text == "a" { root.select-visible(true); return accept; }
+        // Ctrl+F jumps to a search box from anywhere: the open collection's
+        // filter, otherwise the Search page.
+        if event.modifiers.control && (event.text == "f" || event.text == "F") {
+            root.player-open = false;
+            if root.page > 2 || (root.page == 0 && !root.collection-open) { root.selected-page = 2; }
+            root.want-search-focus = true;
+            return accept;
+        }
+        return reject;
+    }
+    // Playback shortcuts bubble up from whatever has focus, so a text field
+    // keeps its Space and arrows; only unclaimed keys reach this handler.
+    key-pressed(event) => {
+        if root.dialog-open || root.guide-open { return reject; }
+        if event.modifiers.control || event.modifiers.alt || event.modifiers.meta { return reject; }
+        if event.text == " " {
+            if root.current-id >= 0 || root.tracks.length > 0 { root.toggle-play(); }
+            return accept;
+        }
+        if event.text == Key.LeftArrow && root.current-id >= 0 { root.seek(max(0, root.position - 5)); return accept; }
+        if event.text == Key.RightArrow && root.current-id >= 0 { root.seek(min(root.duration, root.position + 5)); return accept; }
+        if event.text == Key.UpArrow { root.volume = min(100, root.volume + 5); root.volume-changed(root.volume); return accept; }
+        if event.text == Key.DownArrow { root.volume = max(0, root.volume - 5); root.volume-changed(root.volume); return accept; }
+        if event.text == Key.Escape && root.player-open { root.player-open = false; return accept; }
         return reject;
     }
     private property <bool> reveal: true;
@@ -276,6 +304,8 @@ export component AppShell inherits FocusScope {
         root.reveal = false;
     }
     init => {
+        // Keyboard shortcuts need a focus owner before anything is clicked.
+        root.focus();
         Palette.color-scheme = root.effective-light ? ColorScheme.light : ColorScheme.dark;
         Theme.glass = root.glass;
         Theme.light = root.effective-light;
@@ -370,6 +400,8 @@ export component AppShell inherits FocusScope {
                                     if root.nav-pages[index] == 5 && root.page != 5 {
                                         SharingState.open(false);
                                     }
+                                    // Library again while already there: back to the grid.
+                                    if root.nav-pages[index] == 0 && root.page == 0 { root.collection-open = false; }
                                     root.selected-page = root.nav-pages[index];
                                 }
                             }
@@ -463,6 +495,10 @@ export component AppShell inherits FocusScope {
                                 selected-ids: root.selected-ids;
                                 all-visible-selected: root.all-visible-selected;
                                 playlist-ids: root.playlist-ids;
+                                playlist-cards: root.playlist-cards;
+                                collection-open <=> root.collection-open;
+                                want-search-focus <=> root.want-search-focus;
+                                play-collection(index, shuffle) => { root.play-collection(index, shuffle); }
                                 toggle-selection(id) => { root.toggle-selection(id); }
                                 select-visible(yes) => { root.select-visible(yes); }
                                 clear-selection => { root.clear-selection(); }

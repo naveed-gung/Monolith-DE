@@ -3,9 +3,10 @@ import { Theme } from "theme.slint";
 import { Version } from "version.slint";
 import { AppShell } from "shell.slint";
 import { TourTarget } from "guide.slint";
-import { TrackRow } from "library.slint";
+import { TrackRow, PlaylistCard } from "library.slint";
 import { Button, ButtonKind } from "controls.slint";
 export { ShareSong, SharingState } from "nearby.slint";
+export { Theme } from "theme.slint";
 
 // The root component is intentionally thin. It preserves the stable public API
 // consumed by Rust while the redesigned desktop surfaces live in focused files.
@@ -26,7 +27,7 @@ export component AppWindow inherits Window {
     // Only the Windows acrylic backdrop needs a see-through window. Elsewhere an
     // opaque canvas stops uncovered gaps showing stale or white compositor pixels.
     background: root.glass ? transparent : Theme.canvas;
-    default-font-family: "Segoe UI Variable";
+    default-font-family: Theme.font-ui;
     default-font-size: 14px;
     private property <length> viewport-width;
     private property <length> viewport-height;
@@ -37,6 +38,8 @@ export component AppWindow inherits Window {
 
     in-out property <int> selected-page <=> shell.selected-page;
     in property <[TrackRow]> tracks <=> shell.tracks;
+    in property <[PlaylistCard]> playlist-cards <=> shell.playlist-cards;
+    in-out property <bool> collection-open <=> shell.collection-open;
     in property <[int]> playlist-ids <=> shell.playlist-ids;
     in property <[string]> playlists <=> shell.playlists;
     in-out property <int> playlist-index <=> shell.playlist-index;
@@ -114,6 +117,7 @@ export component AppWindow inherits Window {
     callback rail-changed(bool);
     callback request-thumbnail(int);
     callback play-track(int);
+    callback play-collection(int, bool);
     callback favorite-track(int);
     callback remove-track(int);
     callback add-to-playlist(int, int);
@@ -179,6 +183,7 @@ export component AppWindow inherits Window {
         rail-changed(collapsed) => { root.rail-changed(collapsed); }
         request-thumbnail(id) => { root.request-thumbnail(id); }
         play-track(id) => { root.play-track(id); }
+        play-collection(index, shuffle) => { root.play-collection(index, shuffle); }
         favorite-track(id) => { root.favorite-track(id); }
         remove-track(id) => { root.remove-track(id); }
         add-to-playlist(id, index) => { root.add-to-playlist(id, index); }
@@ -235,7 +240,7 @@ export component CrashWindow inherits Window {
     min-width: 460px;
     min-height: 380px;
     background: Theme.canvas;
-    default-font-family: "Segoe UI Variable";
+    default-font-family: Theme.font-ui;
     default-font-size: 14px;
 
     in property <string> summary;

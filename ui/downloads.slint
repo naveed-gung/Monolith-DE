@@ -107,7 +107,7 @@ export component DownloadsPage inherits Rectangle {
                                 font-size: Theme.type-body;
                                 font-weight: 600;
                             }
-                            if root.downloading: Text { text: "\{round(root.download-progress)}%"; color: Theme.accent; font-size: Theme.type-body; font-family: "Consolas"; }
+                            if root.downloading: Text { text: "\{round(root.download-progress)}%"; color: Theme.accent; font-size: Theme.type-body; font-family: Theme.font-mono; }
                             Button {
                                 TourAnchor {
                                     step: root.tour-kind; viewport-width: root.width; viewport-height: root.height; offset: scroll.viewport-y;

@@ -76,7 +76,7 @@ export component SelectionBox inherits Rectangle {
         width: 0px; enabled: root.enabled;
         focus-gained(reason) => { root.focus-visible = reason == FocusReason.tab-navigation; }
         focus-lost(reason) => { root.focus-visible = false; }
-        key-pressed(event) => { if event.text == " " || event.text == "\n" { root.clicked(); return accept; } return reject; }
+        key-pressed(event) => { if (event.text == " " && root.focus-visible) || event.text == "\n" { root.clicked(); return accept; } return reject; }
     }
 }
 
@@ -149,7 +149,7 @@ export component Button inherits Rectangle {
         focus-gained(reason) => { root.focus-visible = reason == FocusReason.tab-navigation; }
         focus-lost(reason) => { root.focus-visible = false; }
         key-pressed(event) => {
-            if event.text == " " || event.text == "\n" {
+            if (event.text == " " && root.focus-visible) || event.text == "\n" {
                 root.clicked();
                 return accept;
             }
@@ -167,6 +167,7 @@ export component IconButton inherits Rectangle {
     in property <length> size: 40px;
     in property <length> icon-size: 20px;
     out property <bool> hovered: touch.has-hover;
+    out property <bool> has-focus: focus.has-focus;
     callback clicked;
     private property <bool> focus-visible;
     private property <bool> lit: root.enabled && (touch.has-hover || touch.pressed);
@@ -208,7 +209,7 @@ export component IconButton inherits Rectangle {
         focus-gained(reason) => { root.focus-visible = reason == FocusReason.tab-navigation; }
         focus-lost(reason) => { root.focus-visible = false; }
         key-pressed(event) => {
-            if event.text == " " || event.text == "\n" {
+            if (event.text == " " && root.focus-visible) || event.text == "\n" {
                 root.clicked();
                 return accept;
             }
@@ -278,7 +279,7 @@ export component PlayButton inherits Rectangle {
         focus-gained(reason) => { root.focus-visible = reason == FocusReason.tab-navigation; }
         focus-lost(reason) => { root.focus-visible = false; }
         key-pressed(event) => {
-            if event.text == " " || event.text == "\n" {
+            if (event.text == " " && root.focus-visible) || event.text == "\n" {
                 root.clicked();
                 return accept;
             }
@@ -356,7 +357,7 @@ export component NavItem inherits Rectangle {
         focus-gained(reason) => { root.focus-visible = reason == FocusReason.tab-navigation; }
         focus-lost(reason) => { root.focus-visible = false; }
         key-pressed(event) => {
-            if event.text == " " || event.text == "\n" {
+            if (event.text == " " && root.focus-visible) || event.text == "\n" {
                 root.clicked();
                 return accept;
             }
@@ -557,7 +558,7 @@ export component Toggle inherits Rectangle {
         focus-gained(reason) => { root.focus-visible = reason == FocusReason.tab-navigation; }
         focus-lost(reason) => { root.focus-visible = false; }
         key-pressed(event) => {
-            if event.text == " " || event.text == "\n" {
+            if (event.text == " " && root.focus-visible) || event.text == "\n" {
                 root.flip();
                 return accept;
             }
@@ -710,7 +711,7 @@ export component Chip inherits Rectangle {
         focus-gained(reason) => { root.focus-visible = reason == FocusReason.tab-navigation; }
         focus-lost(reason) => { root.focus-visible = false; }
         key-pressed(event) => {
-            if event.text == " " || event.text == "\n" {
+            if (event.text == " " && root.focus-visible) || event.text == "\n" {
                 root.clicked();
                 return accept;
             }

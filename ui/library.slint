@@ -11,7 +11,17 @@ export struct TrackRow {
     duration: string,
     favorite: bool,
     thumbnail: image,
-    selected: bool
+    selected: bool,
+    // Edit descriptor shown as a pill beside the title ("Slowed Reverb").
+    tag: string
+}
+
+// One collection card. Its position in the model is its playlist index
+// (0 All music, 1 Favorites, 2.. custom playlists).
+export struct PlaylistCard {
+    name: string,
+    count: int,
+    cover: image
 }
 
 component TrackItem inherits Rectangle {
@@ -59,7 +69,7 @@ component TrackItem inherits Rectangle {
             focus-gained(reason) => { root.focus-visible = reason == FocusReason.tab-navigation; }
             focus-lost(reason) => { root.focus-visible = false; }
             key-pressed(event) => {
-                if event.text == " " || event.text == "\n" {
+                if (event.text == " " && root.focus-visible) || event.text == "\n" {
                     if root.selecting { root.toggle-selection(); } else { root.activate(); }
                     return accept;
                 }
@@ -113,13 +123,34 @@ component TrackItem inherits Rectangle {
             VerticalLayout {
                 spacing: 1px;
                 horizontal-stretch: 1;
-                Text {
-                    text: root.track.title;
-                    color: root.selecting && root.track.selected ? Theme.foreground : root.current ? Theme.row-current-ink : Theme.foreground;
-                    font-size: Theme.type-body;
-                    font-weight: root.current ? 600 : 500;
-                    overflow: elide;
-                    animate color { duration: Theme.fast; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: root.track.title;
+                        color: root.selecting && root.track.selected ? Theme.foreground : root.current ? Theme.row-current-ink : Theme.foreground;
+                        font-size: Theme.type-body;
+                        font-weight: root.current ? 600 : 500;
+                        overflow: elide;
+                        horizontal-stretch: 0;
+                        animate color { duration: Theme.fast; }
+                    }
+                    if root.track.tag != "" && !root.compact: Rectangle {
+                        horizontal-stretch: 0;
+                        width: tag-text.preferred-width + 12px;
+                        height: 18px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 9px;
+                        background: Theme.accent-soft;
+                        tag-text := Text {
+                            text: root.track.tag;
+                            color: Theme.accent-hover;
+                            font-size: Theme.type-caption;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-alignment: center;
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
                 }
                 Text { text: root.track.detail; color: root.hot || (root.selecting && root.track.selected) ? Theme.secondary : Theme.muted; font-size: Theme.type-label; overflow: elide; }
             }
@@ -147,10 +178,15 @@ component TrackItem inherits Rectangle {
                     enabled: !root.preview && (root.custom-list || root.can-add);
                     clicked => { root.collect(); }
                 }
+                // Destructive, so it stays out of sight until the row is
+                // pointed at or reached by keyboard; removal still confirms.
                 remove-button := IconButton {
                     enabled: !root.preview;
-                    icon: @image-url("icons/x.svg");
+                    icon: @image-url("icons/trash.svg");
+                    icon-size: 18px;
                     label: "Remove from library; keep original file";
+                    opacity: root.hot || root.focus-visible || heart.hovered || collect-button.hovered || self.hovered || self.has-focus ? 1 : 0;
+                    animate opacity { duration: Theme.fast; }
                     clicked => { root.remove(); }
                 }
             }
@@ -163,6 +199,161 @@ component TrackItem inherits Rectangle {
             width: max(0px, parent.width - (root.selecting ? 0px : 142px) - self.x);
             mouse-cursor: pointer;
             clicked => { focus.focus(); if root.selecting { root.toggle-selection(); } else { root.activate(); } }
+        }
+    }
+}
+
+// A collection card in the Library grid: cover, name, song count, and a play
+// button that appears on hover. Clicking the card opens the collection.
+component PlaylistTile inherits Rectangle {
+    in property <PlaylistCard> card;
+    in property <int> index;
+    in property <bool> active;
+    callback open;
+    callback play;
+    private property <bool> focus-visible;
+    private property <bool> hot: touch.has-hover || play-touch.has-hover;
+    private property <image> glyph: root.index == 0 ? @image-url("icons/music.svg")
+        : root.index == 1 ? @image-url("icons/heart-filled.svg") : @image-url("icons/playlist.svg");
+    border-radius: Theme.radius-panel;
+    background: root.hot ? Theme.surface-strong : Theme.surface;
+    border-width: 1px;
+    border-color: root.focus-visible ? Theme.accent : root.hot || root.active ? Theme.accent.with-alpha(0.55) : Theme.border;
+    animate background, border-color { duration: Theme.fast; }
+    accessible-role: button;
+    accessible-label: root.card.name;
+    accessible-description: root.card.count == 1 ? "1 song" : "\{root.card.count} songs";
+    accessible-action-default => { root.open(); }
+    forward-focus: focus;
+
+    cover := Rectangle {
+        x: 10px;
+        y: 10px;
+        width: parent.width - 20px;
+        height: self.width;
+        border-radius: Theme.radius-artwork;
+        background: @linear-gradient(135deg, Theme.accent.with-alpha(0.30) 0%, Theme.raised 70%);
+        if root.card.cover.width == 0: Image {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: parent.width * 0.32;
+            height: self.width;
+            source: root.glyph;
+            colorize: Theme.accent;
+            accessible-role: none;
+        }
+        if root.card.cover.width > 0: Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.card.cover;
+            image-fit: ImageFit.cover;
+            accessible-role: none;
+        }
+    }
+    Text {
+        x: 14px;
+        y: cover.y + cover.height + 10px;
+        width: parent.width - 28px;
+        text: root.card.name;
+        color: root.active ? Theme.row-current-ink : Theme.foreground;
+        font-size: Theme.type-body;
+        font-weight: 600;
+        overflow: elide;
+    }
+    Text {
+        x: 14px;
+        y: cover.y + cover.height + 30px;
+        width: parent.width - 28px;
+        text: root.card.count == 1 ? "1 song" : "\{root.card.count} songs";
+        color: Theme.muted;
+        font-size: Theme.type-label;
+        overflow: elide;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { focus.focus(); root.open(); }
+    }
+    Rectangle {
+        x: cover.x + cover.width - self.width - 10px;
+        y: cover.y + cover.height - self.height - (root.hot || root.focus-visible ? 10px : 2px);
+        width: 44px;
+        height: 44px;
+        border-radius: 22px;
+        background: play-touch.pressed ? Theme.accent-pressed : play-touch.has-hover ? Theme.accent-hover : Theme.accent;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000088;
+        opacity: root.hot || root.focus-visible ? 1 : 0;
+        animate opacity, y { duration: Theme.fast; }
+        accessible-role: button;
+        accessible-label: "Play " + root.card.name;
+        accessible-action-default => { root.play(); }
+        Image {
+            x: (parent.width - self.width) / 2 + 1px;
+            y: (parent.height - self.height) / 2;
+            width: 18px;
+            height: 18px;
+            source: @image-url("icons/play.svg");
+            colorize: Theme.on-accent;
+            accessible-role: none;
+        }
+        play-touch := TouchArea {
+            enabled: root.card.count > 0;
+            mouse-cursor: pointer;
+            clicked => { root.play(); }
+        }
+    }
+    focus := FocusScope {
+        width: 0px;
+        focus-gained(reason) => { root.focus-visible = reason == FocusReason.tab-navigation; }
+        focus-lost(reason) => { root.focus-visible = false; }
+        key-pressed(event) => {
+            if (event.text == " " && root.focus-visible) || event.text == "\n" { root.open(); return accept; }
+            if event.text == "p" || event.text == "P" { root.play(); return accept; }
+            return reject;
+        }
+    }
+}
+
+// The trailing "+" card in the grid.
+component NewPlaylistTile inherits Rectangle {
+    callback clicked;
+    private property <bool> focus-visible;
+    border-radius: Theme.radius-panel;
+    background: touch.has-hover ? Theme.surface : transparent;
+    border-width: root.focus-visible ? 2px : 1px;
+    border-color: root.focus-visible || touch.has-hover ? Theme.accent : Theme.border-strong;
+    animate background, border-color { duration: Theme.fast; }
+    accessible-role: button;
+    accessible-label: "Create a playlist";
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    VerticalLayout {
+        alignment: center;
+        spacing: 10px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 52px; height: 52px; border-radius: 26px;
+                background: Theme.accent-soft;
+                Image {
+                    x: 14px; y: 14px; width: 24px; height: 24px;
+                    source: @image-url("icons/plus.svg");
+                    colorize: Theme.accent;
+                    accessible-role: none;
+                }
+            }
+        }
+        Text { text: "New playlist"; color: Theme.foreground; font-size: Theme.type-body; font-weight: 600; horizontal-alignment: center; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { focus.focus(); root.clicked(); } }
+    focus := FocusScope {
+        width: 0px;
+        focus-gained(reason) => { root.focus-visible = reason == FocusReason.tab-navigation; }
+        focus-lost(reason) => { root.focus-visible = false; }
+        key-pressed(event) => {
+            if (event.text == " " && root.focus-visible) || event.text == "\n" { root.clicked(); return accept; }
+            return reject;
         }
     }
 }
@@ -288,6 +479,27 @@ export component LibraryPage inherits Rectangle {
     callback remove-track(int, string);
     callback add-to-playlist(int, int);
     callback remove-from-playlist(int, string);
+    in property <[PlaylistCard]> playlist-cards;
+    // Library shows a grid of collections until one is opened.
+    in-out property <bool> collection-open: false;
+    // Set by Ctrl+F; the search field takes focus and clears it.
+    in-out property <bool> want-search-focus: false;
+    callback play-collection(int, bool);
+    private property <bool> grid: root.page == 0 && !root.collection-open && !root.tour-open && root.total-tracks > 0;
+    private property <bool> in-collection: root.page == 0 && !root.grid && root.total-tracks > 0;
+    private property <length> hero-art: root.short ? 56px : 112px;
+    private property <bool> empty-list: root.in-collection && root.query == "";
+    private property <PlaylistCard> open-card: root.playlist-cards[root.playlist-index];
+    function open-collection(index: int) {
+        root.selecting = false;
+        root.clear-selection();
+        root.pending-add-id = -1;
+        root.adding-selected = false;
+        root.playlist-index = index;
+        root.query = "";
+        root.filter-changed(index, "");
+        root.collection-open = true;
+    }
 
     private property <bool> compact: root.width < 720px;
     /// The narrow floor, where only one action can survive the header row.
@@ -296,13 +508,14 @@ export component LibraryPage inherits Rectangle {
     callback sort-changed(int);
     private property <[string]> sort-labels: ["Title", "Artist", "Album", "Added"];
     private property <bool> short: root.height < 610px;
-    private property <bool> has-filter: root.page == 2 || root.total-tracks > 0 || root.demo;
+    private property <bool> has-filter: !root.grid && (root.page == 2 || root.total-tracks > 0 || root.demo);
     private property <int> pending-add-id: -1;
     private property <bool> creating: false;
     private property <bool> adding-selected: false;
     private property <string> title: root.page == 0 ? "Library" : root.page == 1 ? "Songs" : "Search";
     private property <string> subtitle: root.total-tracks == 0
         ? "A focused home for the music already on this device"
+        : root.grid ? "\{root.playlist-cards.length} collections · \{root.total-tracks} tracks · \{root.favorite-count} favorites"
         : "\{root.total-tracks} tracks · \{root.album-count} albums · \{root.favorite-count} favorites";
 
     in property <int> tour-kind;
@@ -365,7 +578,7 @@ export component LibraryPage inherits Rectangle {
                 spacing: 8px;
                 // Share lives in the sidebar; selected songs still share
                 // from the selection bar.
-                Button {
+                if !root.grid: Button {
                     text: root.selecting ? "Done" : "Select";
                     label: root.selecting ? "Finish selecting songs" : "Select songs";
                     icon: @image-url("icons/check.svg"); icon-only: root.compact;
@@ -427,6 +640,107 @@ export component LibraryPage inherits Rectangle {
             new-playlist => { root.creating = true; root.playlist-name = ""; }
             import-playlist => { root.import-playlist(); }
         }
+        // Opened collection: cover, name, count and the play actions.
+        if root.in-collection && !(root.selecting && root.short): collections := Rectangle {
+            TourAnchor {
+                step: root.tour-kind; viewport-width: root.width; viewport-height: root.height;
+                target-width: parent.width; target-height: parent.height;
+                measure(area) => { root.collections-area = area; }
+            }
+            min-height: root.hero-art + (root.short ? 20px : 32px);
+            max-height: self.min-height;
+            vertical-stretch: 0;
+            border-radius: Theme.radius-panel;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+            clip: true;
+            Rectangle {
+                background: @linear-gradient(90deg, Theme.accent.with-alpha(0.18) 0%, Theme.accent.with-alpha(0) 65%);
+            }
+            HorizontalLayout {
+                padding: root.short ? 10px : 16px;
+                spacing: root.compact ? 10px : 18px;
+                VerticalLayout {
+                    alignment: start;
+                    IconButton {
+                        icon: @image-url("icons/arrow-left.svg");
+                        label: "Back to all collections";
+                        enabled: !root.tour-open;
+                        clicked => { root.collection-open = false; root.selecting = false; root.clear-selection(); }
+                    }
+                }
+                if !root.very-compact: Rectangle {
+                    width: root.hero-art;
+                    height: root.hero-art;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: Theme.radius-artwork;
+                    background: @linear-gradient(135deg, Theme.accent.with-alpha(0.30) 0%, Theme.raised 70%);
+                    if root.open-card.cover.width == 0: Image {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: parent.width * 0.36;
+                        height: self.width;
+                        source: root.playlist-index == 0 ? @image-url("icons/music.svg")
+                            : root.playlist-index == 1 ? @image-url("icons/heart-filled.svg") : @image-url("icons/playlist.svg");
+                        colorize: Theme.accent;
+                        accessible-role: none;
+                    }
+                    if root.open-card.cover.width > 0: Image {
+                        width: parent.width; height: parent.height;
+                        source: root.open-card.cover; image-fit: ImageFit.cover;
+                        accessible-role: none;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 3px;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    if !root.short: SectionLabel { text: root.playlist-index < 2 ? "COLLECTION" : "PLAYLIST"; color: Theme.accent; }
+                    Text {
+                        text: root.open-card.name;
+                        color: Theme.foreground;
+                        font-size: root.short ? Theme.type-heading : 26px;
+                        font-weight: 700;
+                        overflow: elide;
+                    }
+                    Caption {
+                        text: root.open-card.count == 1 ? "1 song" : "\{root.open-card.count} songs";
+                        horizontal-alignment: left;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button {
+                            kind: ButtonKind.primary;
+                            text: "Play";
+                            label: "Play " + root.open-card.name;
+                            icon: @image-url("icons/play.svg");
+                            icon-only: root.compact;
+                            enabled: root.open-card.count > 0 && !root.tour-open;
+                            clicked => { root.play-collection(root.playlist-index, false); }
+                        }
+                        Button {
+                            text: "Shuffle";
+                            label: "Shuffle " + root.open-card.name;
+                            icon: @image-url("icons/shuffle.svg");
+                            icon-only: root.compact;
+                            enabled: root.open-card.count > 0 && !root.tour-open;
+                            clicked => { root.play-collection(root.playlist-index, true); }
+                        }
+                        if root.playlist-index > 1: IconButton {
+                            icon: @image-url("icons/trash.svg");
+                            icon-size: 18px;
+                            label: "Delete this playlist";
+                            clicked => { root.delete-playlist(); root.collection-open = false; }
+                        }
+                    }
+                }
+            }
+        }
         if root.has-filter && !(root.selecting && root.short): search := TextField {
             TourAnchor {
                 step: root.tour-kind; viewport-width: root.width; viewport-height: root.height;
@@ -434,8 +748,11 @@ export component LibraryPage inherits Rectangle {
                 measure(area) => { root.search-area = area; }
             }
 
+            private property <bool> wanted: root.want-search-focus;
+            changed wanted => { if self.wanted { self.focus(); root.want-search-focus = false; } }
+            init => { if root.want-search-focus { self.focus(); root.want-search-focus = false; } }
             icon: @image-url("icons/search.svg");
-            placeholder: root.page == 2 ? "Search your library" : "Filter this collection";
+            placeholder: root.page == 2 ? "Search your library" : root.page == 1 ? "Filter all songs" : "Filter " + root.open-card.name;
             label: "Search library";
             text <=> root.query;
             edited(text) => { root.filter-changed(root.playlist-index, text); }
@@ -446,42 +763,41 @@ export component LibraryPage inherits Rectangle {
         // Search is a text view over whichever of the two is active. The two
         // chip rows are mutually exclusive so the control under the search box
         // always means one thing.
-        if root.page == 0 && !(root.selecting && root.short): collections := HorizontalLayout {
-            TourAnchor {
-                step: root.tour-kind; viewport-width: root.width; viewport-height: root.height;
-                target-width: parent.width; target-height: parent.height;
-                measure(area) => { root.collections-area = area; }
-            }
-
-            min-height: 32px;
-            max-height: 32px;
-            vertical-stretch: 0;
-            spacing: 7px;
-            Flickable {
-                height: 32px;
-                // Same reason as the Settings theme row: a Flickable defaults to
-                // a minimum equal to its viewport width.
-                min-width: 0px;
-                horizontal-stretch: 1;
-                viewport-width: playlist-chips.preferred-width;
-                playlist-chips := HorizontalLayout {
-                    spacing: 7px;
-                    for name[index] in root.playlists: Chip {
-                        text: name;
-                        selected: root.playlist-index == index;
-                        clicked => {
-                            root.playlist-index = index;
-                            root.filter-changed(index, root.query);
-                        }
+        // Collections grid: All music, Favorites, every playlist, and "+".
+        if root.grid: VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 10px;
+            SectionLabel { text: "YOUR COLLECTIONS"; vertical-stretch: 0; }
+            cards := Flickable {
+                vertical-stretch: 1;
+                private property <length> gap: 16px;
+                private property <int> cols: max(2, floor((self.width + self.gap) / (176px + self.gap)));
+                private property <length> tile-w: (self.width - self.gap * (self.cols - 1)) / self.cols;
+                private property <length> tile-h: self.tile-w + 44px;
+                viewport-width: self.width;
+                viewport-height: ceil((root.playlist-cards.length + 1) / self.cols) * (self.tile-h + self.gap);
+                for card[i] in root.playlist-cards: PlaylistTile {
+                    x: mod(i, cards.cols) * (cards.tile-w + cards.gap);
+                    y: floor(i / cards.cols) * (cards.tile-h + cards.gap);
+                    width: cards.tile-w;
+                    height: cards.tile-h;
+                    card: card;
+                    index: i;
+                    active: root.playlist-index == i && root.current-id >= 0;
+                    open => { root.open-collection(i); }
+                    play => {
+                        root.playlist-index = i;
+                        root.query = "";
+                        root.play-collection(i, false);
                     }
                 }
-            }
-            if root.playlist-index > 1: IconButton {
-                size: 32px;
-                icon-size: 17px;
-                icon: @image-url("icons/trash.svg");
-                label: "Delete this playlist";
-                clicked => { root.delete-playlist(); }
+                NewPlaylistTile {
+                    x: mod(root.playlist-cards.length, cards.cols) * (cards.tile-w + cards.gap);
+                    y: floor(root.playlist-cards.length / cards.cols) * (cards.tile-h + cards.gap);
+                    width: cards.tile-w;
+                    height: cards.tile-h;
+                    clicked => { root.creating = true; root.playlist-name = ""; }
+                }
             }
         }
         if root.page == 1 && !(root.selecting && root.short): HorizontalLayout {
@@ -606,7 +922,7 @@ export component LibraryPage inherits Rectangle {
                 IconButton { icon: @image-url("icons/trash.svg"); label: "Remove selected songs from library"; enabled: root.selected-ids.length > 0; clicked => { root.batch-remove(); } }
             }
         }
-        if root.tracks.length > 0: Rectangle {
+        if root.tracks.length > 0 && !root.grid: Rectangle {
             vertical-stretch: 1; min-height: root.selecting && root.short ? 0px : 80px;
             TourAnchor {
                 step: root.tour-kind; viewport-width: root.width; viewport-height: root.height; offset: rows.viewport-y;
@@ -660,12 +976,12 @@ export component LibraryPage inherits Rectangle {
                 track: { id: -1, title: "Your next favorite", detail: "Example artist · Example album", duration: "3:20", favorite: false, thumbnail: @image-url("icons/record.svg"), selected: false };
             }
         }
-        if !root.demo && root.tracks.length == 0 && (root.total-tracks > 0 || root.page == 2): VerticalLayout {
+        if !root.demo && !root.grid && root.tracks.length == 0 && (root.total-tracks > 0 || root.page == 2): VerticalLayout {
             vertical-stretch: 1;
             alignment: center;
             spacing: 5px;
-            Text { text: root.total-tracks > 0 ? "No matching tracks" : "Nothing to search yet"; color: Theme.foreground; font-size: Theme.type-heading; font-weight: 600; horizontal-alignment: center; }
-            Caption { text: root.total-tracks > 0 ? "Try another search or collection." : "Import music and it will appear here."; horizontal-alignment: center; }
+            Text { text: root.empty-list ? "Nothing here yet" : root.total-tracks > 0 ? "No matching tracks" : "Nothing to search yet"; color: Theme.foreground; font-size: Theme.type-heading; font-weight: 600; horizontal-alignment: center; }
+            Caption { text: root.empty-list ? root.playlist-index == 1 ? "Tap the heart on any song to keep it here." : "Use + beside any song to add it to this playlist." : root.total-tracks > 0 ? "Try another search or collection." : "Import music and it will appear here."; horizontal-alignment: center; }
         }
         if root.page != 2 && root.total-tracks > 0 && !root.short: StatusBar { text: root.status; }
     }

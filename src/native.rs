@@ -370,6 +370,75 @@ pub fn animations_enabled() -> bool {
     true
 }
 
+/// Preferred interface and monospace families, best first.
+const UI_FONTS: &[&str] = &[
+    "Inter",
+    "Inter Variable",
+    "Adwaita Sans",
+    "Cantarell",
+    "Noto Sans",
+    "DejaVu Sans",
+];
+const MONO_FONTS: &[&str] = &[
+    "JetBrains Mono",
+    "JetBrainsMono Nerd Font",
+    "JetBrainsMono NF",
+    "Fira Code",
+    "DejaVu Sans Mono",
+];
+
+/// First candidate present in `installed`, else the first candidate (the
+/// renderer then applies its own fallback).
+fn pick_font(candidates: &[&str], installed: &std::collections::HashSet<String>) -> String {
+    candidates
+        .iter()
+        .find(|name| installed.contains(**name))
+        .unwrap_or(&candidates[0])
+        .to_string()
+}
+
+/// (interface, monospace) families to hand to `Theme`.
+///
+/// Windows ships Segoe UI Variable and Consolas. Elsewhere one `fc-list` call
+/// (argument array, no shell) lists the installed families.
+pub fn font_families() -> (String, String) {
+    if cfg!(windows) {
+        return ("Segoe UI Variable".into(), "Consolas".into());
+    }
+    let installed: std::collections::HashSet<String> = std::process::Command::new("fc-list")
+        .args([":", "family"])
+        .output()
+        .map(|out| {
+            String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .flat_map(|line| line.split(','))
+                .map(|name| name.trim().to_owned())
+                .filter(|name| !name.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    (
+        pick_font(UI_FONTS, &installed),
+        pick_font(MONO_FONTS, &installed),
+    )
+}
+
+#[cfg(test)]
+mod font_tests {
+    use super::*;
+
+    #[test]
+    fn pick_font_prefers_the_first_installed_candidate() {
+        let installed = ["Cantarell", "Fira Code", "DejaVu Sans"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        assert_eq!(pick_font(UI_FONTS, &installed), "Cantarell");
+        assert_eq!(pick_font(MONO_FONTS, &installed), "Fira Code");
+        assert_eq!(pick_font(UI_FONTS, &Default::default()), "Inter");
+    }
+}
+
 #[cfg(unix)]
 mod unix_ipc {
     use crate::{

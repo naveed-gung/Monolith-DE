@@ -7,7 +7,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 5 || args.len() > 7 {
         return Err(
-            "Usage: visual_check OUTPUT.ppm WIDTH HEIGHT PAGE [check|populated|guide|light|scrolled] [STEP]"
+            "Usage: visual_check OUTPUT.ppm WIDTH HEIGHT PAGE [check|populated|collection|guide|light|scrolled] [STEP]"
                 .into(),
         );
     }
@@ -26,11 +26,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if mode.is_some_and(|value| {
         value != "check"
             && value != "populated"
+            && value != "collection"
             && value != "guide"
             && value != "light"
             && value != "scrolled"
     }) {
-        return Err("Optional mode must be check, populated, guide, light or scrolled".into());
+        return Err(
+            "Optional mode must be check, populated, collection, guide, light or scrolled".into(),
+        );
     }
     let check = mode == Some("check");
     let scroll = mode == Some("scrolled");
@@ -69,7 +72,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // rather than an empty shell. The collapsed rail is covered by the sidebar
     // toggle assertion in `check` instead: a capture taken immediately after
     // startup can come back blank.
-    if matches!(mode, Some("populated") | Some("guide") | Some("light")) {
+    if matches!(
+        mode,
+        Some("populated") | Some("collection") | Some("guide") | Some("light")
+    ) {
         // Synthetic rows exercise the populated layout only; no audio is loaded.
         let rows: Vec<TrackRow> = (1..=12)
             .map(|id| TrackRow {
@@ -79,6 +85,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 duration: format!("{}:{:02}", 2 + id % 3, (id * 7) % 60).into(),
                 favorite: id % 4 == 0,
                 selected: false,
+                tag: if id % 2 == 0 {
+                    "Slowed Reverb".into()
+                } else {
+                    Default::default()
+                },
                 thumbnail: if id % 3 == 0 {
                     slint::Image::default()
                 } else {
@@ -104,13 +115,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Keep the synthetic now-playing cover consistent with its row.
         ui.set_cover(rows[1].thumbnail.clone());
         ui.set_has_cover(true);
-        ui.set_tracks(ModelRc::from(Rc::new(VecModel::from(rows))));
+        ui.set_tracks(ModelRc::from(Rc::new(VecModel::from(rows.clone()))));
         ui.set_playlists(ModelRc::from(Rc::new(VecModel::from(
             ["All music", "Favorites", "Evening", "Focus"]
                 .map(slint::SharedString::from)
                 .to_vec(),
         ))));
         ui.set_playlist_ids(ModelRc::from(Rc::new(VecModel::from(vec![0, -1, 3, 4]))));
+        // One card per collection, covers borrowed from the synthetic rows.
+        ui.set_playlist_cards(ModelRc::from(Rc::new(VecModel::from(
+            [
+                ("All music", 12, 1usize),
+                ("Favorites", 3, 3),
+                ("Evening", 5, 4),
+                ("Focus", 0, 2),
+            ]
+            .map(|(name, count, art)| PlaylistCard {
+                name: name.into(),
+                count,
+                cover: rows[art].thumbnail.clone(),
+            })
+            .to_vec(),
+        ))));
+        ui.set_collection_open(mode == Some("collection"));
         ui.set_total_tracks(12);
         ui.set_album_count(4);
         ui.set_favorite_count(3);

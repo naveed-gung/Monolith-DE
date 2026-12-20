@@ -6,44 +6,51 @@ export global Theme {
     // Mirrors the Windows client-area animation preference.
     in property <bool> reduce-motion: false;
 
-    // Dark: near-black and one cool-gray family. Light: warm off-white surfaces.
-    out property <color> canvas: root.light ? #F7F6F3.with-alpha(root.glass ? 0.86 : 1) : #09090B.with-alpha(root.glass ? 0.52 : 1);
+    // Dark: the desktop palette (green-black surfaces, warm white ink, red accent).
+    // Light: warm off-white surfaces.
+    out property <color> canvas: root.light ? #F7F6F3.with-alpha(root.glass ? 0.86 : 1) : #0A0E0D.with-alpha(root.glass ? 0.52 : 1);
     // The rail only tints the acrylic; it is never see-through enough for
     // stage content to read through it.
-    out property <color> sidebar: root.light ? #F0EFEB.with-alpha(root.glass ? 0.92 : 1) : #0E0E11.with-alpha(root.glass ? 0.90 : 1);
-    out property <color> stage: root.light ? #FBFAF7.with-alpha(root.glass ? 0.84 : 1) : #0B0B0E.with-alpha(root.glass ? 0.42 : 1);
-    out property <color> bar: root.light ? #F3F2EE.with-alpha(root.glass ? 0.94 : 1) : #111114.with-alpha(root.glass ? 0.90 : 1);
-    out property <color> surface: root.light ? #FFFFFF : #151518;
-    out property <color> surface-strong: root.light ? #F0EFEB : #1B1B1F;
-    out property <color> raised: root.light ? #E8E7E2 : #202025;
-    out property <color> elevated: root.light ? #DEDDD7 : #29292F;
-    out property <color> hero: root.light ? #F8E8EB : #20171B;
-    out property <color> hover: root.light ? #E9E8E3 : #25252A;
-    out property <color> pressed: root.light ? #DDDBD5 : #303037;
-    out property <color> selected: root.light ? #F7DDE2 : #3A2229;
-    out property <color> row-hover: root.light ? #E4E8EE : #303743;
-    out property <color> row-current: root.light ? #FBE8EC : #381B24;
-    out property <color> row-current-hover: root.light ? #F8D5DE : #542735;
-    out property <color> row-current-ink: root.light ? #9E203B : #FF9EAE;
-    out property <color> row-selected: root.light ? #DFEAF7 : #1D354D;
-    out property <color> row-selected-hover: root.light ? #C8DDF4 : #284965;
-    out property <color> border: root.light ? #DDDCD6 : #2B2B31;
-    out property <color> border-strong: root.light ? #C9C8C1 : #3B3B43;
-    out property <color> track: root.light ? #D5D4CE : #383840;
-    out property <color> foreground: root.light ? #151417 : #F4F3F5;
-    out property <color> secondary: root.light ? #56545C : #BDBBC3;
-    out property <color> muted: root.light ? #74717A : #8E8C96;
-    out property <color> faint: root.light ? #99969D : #64636C;
-    out property <color> accent: #E95668;
-    out property <color> accent-hover: #F06A7A;
-    out property <color> accent-pressed: #CE4053;
-    out property <color> accent-soft: #E95668.with-alpha(root.light ? 0.14 : 0.12);
+    out property <color> sidebar: root.light ? #F0EFEB.with-alpha(root.glass ? 0.92 : 1) : #0D1211.with-alpha(root.glass ? 0.90 : 1);
+    out property <color> stage: root.light ? #FBFAF7.with-alpha(root.glass ? 0.84 : 1) : #0A0E0D.with-alpha(root.glass ? 0.42 : 1);
+    out property <color> bar: root.light ? #F3F2EE.with-alpha(root.glass ? 0.94 : 1) : #0F1513.with-alpha(root.glass ? 0.90 : 1);
+    out property <color> surface: root.light ? #FFFFFF : #141A18;
+    out property <color> surface-strong: root.light ? #F0EFEB : #171E1C;
+    out property <color> raised: root.light ? #E8E7E2 : #1E2624;
+    out property <color> elevated: root.light ? #DEDDD7 : #26302D;
+    out property <color> hero: root.light ? #F8E8EB : #1A1214;
+    out property <color> hover: root.light ? #E9E8E3 : #1E2624;
+    out property <color> pressed: root.light ? #DDDBD5 : #26302D;
+    out property <color> selected: root.light ? #F7DDE2 : #3A1519;
+    out property <color> row-hover: root.light ? #E4E8EE : #1A2321;
+    out property <color> row-current: root.light ? #FBE8EC : #2A1215;
+    out property <color> row-current-hover: root.light ? #F8D5DE : #3D171C;
+    out property <color> row-current-ink: root.light ? #9E203B : #FF6E77;
+    out property <color> row-selected: root.light ? #DFEAF7 : #16302A;
+    out property <color> row-selected-hover: root.light ? #C8DDF4 : #1F4238;
+    out property <color> border: root.light ? #DDDCD6 : #2A3431;
+    out property <color> border-strong: root.light ? #C9C8C1 : #3A4642;
+    out property <color> track: root.light ? #D5D4CE : #2A3431;
+    out property <color> foreground: root.light ? #151417 : #F2ECEC;
+    out property <color> secondary: root.light ? #56545C : #A89C9E;
+    out property <color> muted: root.light ? #74717A : #857A7C;
+    out property <color> faint: root.light ? #99969D : #5C5355;
+    out property <color> accent: root.light ? #E95668 : #FF3B47;
+    out property <color> accent-hover: root.light ? #F06A7A : #FF5E68;
+    out property <color> accent-pressed: root.light ? #CE4053 : #D92F3A;
+    out property <color> accent-soft: root.light ? #E95668.with-alpha(0.14) : #FF3B47.with-alpha(0.15);
     out property <color> on-accent: #FFFFFF;
-    out property <color> danger: root.light ? #B42335 : #FF707A;
-    out property <color> danger-soft: root.light ? #B42335.with-alpha(0.10) : #FF707A.with-alpha(0.12);
-    out property <color> success: root.light ? #167A4B : #6CD69B;
-    out property <color> warning: root.light ? #966000 : #F0BE68;
-    out property <color> scrim: root.light ? #29272A.with-alpha(0.48) : #050506.with-alpha(0.72);
+    out property <color> danger: root.light ? #B42335 : #FF5E68;
+    out property <color> danger-soft: root.light ? #B42335.with-alpha(0.10) : #FF5E68.with-alpha(0.14);
+    out property <color> success: root.light ? #167A4B : #2ECC71;
+    out property <color> warning: root.light ? #966000 : #F39C12;
+    out property <color> scrim: root.light ? #29272A.with-alpha(0.48) : #050807.with-alpha(0.74);
+
+    // Font families. Rust resolves these at startup to the first installed
+    // candidate (Inter / JetBrains Mono on Linux, Segoe / Consolas on Windows),
+    // so an absent family never drops to an arbitrary fallback.
+    in property <string> font-ui: "Inter";
+    in property <string> font-mono: "JetBrains Mono";
 
     // Four-pixel rhythm with a denser desktop scale.
     out property <length> space-1: 4px;

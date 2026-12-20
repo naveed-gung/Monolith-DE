@@ -110,6 +110,12 @@ fn run() -> Result<()> {
         .with_winit_window_attributes_hook(|a| a.with_transparent(cfg!(windows)))
         .select()?;
     let app = AppWindow::new()?;
+    {
+        let (ui_font, mono_font) = native::font_families();
+        let theme = app.global::<Theme>();
+        theme.set_font_ui(ui_font.into());
+        theme.set_font_mono(mono_font.into());
+    }
     let _updater = update_ui::Updater::bind(&app, data.join("updates"));
     app.set_low_power(low_power);
     app.set_system_light(native::system_light_theme());
@@ -257,6 +263,14 @@ fn run() -> Result<()> {
     bind!(on_seek, Seek, f32);
     bind!(on_volume_changed, Volume, f32);
     bind!(on_play_track, Play, i64);
+    {
+        let sender = tx.clone();
+        app.on_play_collection(move |index, shuffle| {
+            if index >= 0 {
+                let _ = sender.send(Command::PlayCollection(index as usize, shuffle));
+            }
+        });
+    }
     bind!(on_request_thumbnail, Thumbnail, i64);
     bind!(on_favorite_track, Favorite, i64);
     bind!(on_remove_track, Remove, i64);

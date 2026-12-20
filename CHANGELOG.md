@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.6
+
+- Dark theme re-skinned to the obsidian/crimson desktop palette; UI and mono
+  fonts resolve from installed families (`fc-list`) with sensible fallbacks.
+- Library opens on a playlists grid (All music, Favorites, each playlist,
+  New playlist) with cover art and hover play; opening one shows a header with
+  back, cover, song count, Play, Shuffle and Delete.
+- Display-only title cleanup (`src/display.rs`): YouTube-style names split into
+  title, artist and a tag pill (e.g. "Slowed Reverb"); the database is never
+  rewritten. Also used in the IPC snapshot read by the MPRIS bridge.
+- Remove-from-library is a hover/focus trash icon and still confirms.
+- Keyboard shortcuts: Space play/pause, Ctrl+F search, Left/Right seek 5 s,
+  Up/Down volume, Esc closes the full player.
+- Right-to-left titles no longer overflow the player bar.
+
 ## 0.7.5
 
 - Share page now supports selecting and sending multiple songs directly in the

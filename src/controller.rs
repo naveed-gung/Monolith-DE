@@ -1,5 +1,6 @@
-use crate::{AppWindow, TrackRow};
+use crate::{AppWindow, PlaylistCard, TrackRow};
 use monolith_desktop::{
+    display,
     library::{self, Library, Result, Track},
     transfer,
 };
@@ -123,6 +124,9 @@ pub enum Command {
     /// 0 title, 1 artist, 2 album, 3 recently added.
     Sort(i32),
     Play(i64),
+    /// Play the collection at this playlist index (0 All music, 1 Favorites,
+    /// 2.. custom) from its first track; `true` also turns shuffle on.
+    PlayCollection(usize, bool),
     Relink(i64, PathBuf),
     Thumbnail(i64),
     Toggle,
@@ -193,6 +197,9 @@ struct Worker {
     art: std::collections::HashMap<i64, (Art, Art)>,
     art_order: std::collections::VecDeque<i64>,
     thumbnails: std::collections::VecDeque<(i64, Option<Art>)>,
+    /// Playlist-card covers by track id, hits and misses, so a refresh never
+    /// decodes the same file twice.
+    card_art: std::collections::HashMap<i64, Option<Art>>,
     queue: Vec<i64>,
     current: Option<i64>,
     position: f64,
@@ -389,14 +396,18 @@ impl Worker {
             ui.set_tracks(ModelRc::new(VecModel::from(
                 tracks
                     .into_iter()
-                    .map(|t| TrackRow {
-                        id: t.id as i32,
-                        title: t.title.into(),
-                        detail: format!("{} · {}", t.artist, t.album).into(),
-                        duration: library::clock(t.seconds).into(),
-                        favorite: t.favorite,
-                        selected: selected.contains(&t.id),
-                        ..Default::default()
+                    .map(|t| {
+                        let shown = display::clean(&t.title, &t.artist, &t.album);
+                        TrackRow {
+                            id: t.id as i32,
+                            detail: shown.detail().into(),
+                            tag: shown.tag.into(),
+                            title: shown.title.into(),
+                            duration: library::clock(t.seconds).into(),
+                            favorite: t.favorite,
+                            selected: selected.contains(&t.id),
+                            ..Default::default()
+                        }
                     })
                     .collect::<Vec<_>>(),
             )));
@@ -419,7 +430,70 @@ impl Worker {
     /// Full reload followed by a filter, for changes that alter library rows.
     fn refresh(&mut self) -> Result<()> {
         self.reload()?;
-        self.apply_filter()
+        self.apply_filter()?;
+        self.push_cards();
+        Ok(())
+    }
+    /// One card per collection, in the same order as the playlist names
+    /// (All music, Favorites, then custom playlists), so a card's position is
+    /// its playlist index. The cover is the first member with artwork.
+    fn push_cards(&mut self) {
+        let live: std::collections::HashSet<i64> = self.all.iter().map(|t| t.id).collect();
+        self.card_art.retain(|id, _| live.contains(id));
+        let mut lists: Vec<(String, Vec<i64>)> = vec![
+            (
+                "All music".to_owned(),
+                self.all.iter().rev().map(|t| t.id).collect(),
+            ),
+            (
+                "Favorites".to_owned(),
+                self.all
+                    .iter()
+                    .filter(|t| t.favorite)
+                    .map(|t| t.id)
+                    .collect(),
+            ),
+        ];
+        for (id, name) in &self.playlists {
+            let members = self.members.get(id);
+            lists.push((
+                name.clone(),
+                self.all
+                    .iter()
+                    .filter(|t| members.is_some_and(|set| set.contains(&t.id)))
+                    .map(|t| t.id)
+                    .collect(),
+            ));
+        }
+        let mut cards = Vec::with_capacity(lists.len());
+        for (name, ids) in lists {
+            // A few candidates at most: files without art are common, and a
+            // miss is cached so later refreshes skip straight past it.
+            let cover = ids.iter().take(6).find_map(|id| {
+                if !self.card_art.contains_key(id) {
+                    let art = self
+                        .all
+                        .iter()
+                        .find(|t| t.id == *id)
+                        .and_then(|t| card_cover(&t.path));
+                    self.card_art.insert(*id, art);
+                }
+                self.card_art.get(id).cloned().flatten()
+            });
+            cards.push((name, ids.len() as i32, cover));
+        }
+        update(&self.ui, move |ui| {
+            ui.set_playlist_cards(ModelRc::new(VecModel::from(
+                cards
+                    .into_iter()
+                    .map(|(name, count, cover)| PlaylistCard {
+                        name: name.into(),
+                        count,
+                        cover: cover.map(|art| art.to_image()).unwrap_or_default(),
+                    })
+                    .collect::<Vec<_>>(),
+            )));
+        });
     }
     fn live_position(&self) -> f64 {
         self.audio.as_ref().map_or(self.position, |a| {
@@ -512,10 +586,12 @@ impl Worker {
             snap.shuffle = self.shuffle;
             snap.repeat = self.repeat;
             if let Some(t) = track {
+                // Desktop media widgets read this; show them the cleaned names.
+                let shown = display::clean(&t.title, &t.artist, &t.album);
                 snap.id = t.id;
-                snap.title.clone_from(&t.title);
-                snap.artist.clone_from(&t.artist);
-                snap.album.clone_from(&t.album);
+                snap.title = shown.title;
+                snap.artist = shown.artist;
+                snap.album = shown.album;
                 snap.path.clone_from(&t.path);
                 snap.duration = t.seconds;
             } else {
@@ -541,9 +617,16 @@ impl Worker {
             ui.set_position(position as f32);
             ui.set_elapsed(library::clock(position).into());
             if let Some(t) = track {
+                let shown = display::clean(&t.title, &t.artist, &t.album);
+                let byline = match (shown.artist.is_empty(), shown.tag.is_empty()) {
+                    (false, false) => format!("{} · {}", shown.artist, shown.tag),
+                    (false, true) => shown.artist,
+                    (true, false) => shown.tag,
+                    (true, true) => "Local file".to_owned(),
+                };
                 ui.set_current_id(t.id as i32);
-                ui.set_current_title(t.title.into());
-                ui.set_current_artist(t.artist.into());
+                ui.set_current_title(shown.title.into());
+                ui.set_current_artist(byline.into());
                 ui.set_duration(t.seconds as f32);
                 ui.set_total_time(library::clock(t.seconds).into());
             } else {
@@ -858,6 +941,34 @@ impl Worker {
                     self.queue = self.visible.clone();
                 }
                 self.start(id, 0.)?
+            }
+            Command::PlayCollection(index, force_shuffle) => {
+                // The card click also queued a debounced filter; apply it now
+                // so the queue and the visible list describe the same collection.
+                self.pending_filter = None;
+                self.filter_due = None;
+                self.filter = index;
+                self.query.clear();
+                self.apply_filter()?;
+                if self.visible.is_empty() {
+                    status(
+                        &self.ui,
+                        "This playlist is empty. Use + beside a song to add it.",
+                    );
+                    return Ok(());
+                }
+                if force_shuffle && !self.shuffle {
+                    self.shuffle = true;
+                    self.db.save("shuffle", "1")?;
+                    update(&self.ui, |u| u.set_shuffle(true));
+                }
+                let mut pool = self.collection_ids();
+                if self.shuffle {
+                    shuffle_ids(&mut pool, None, None);
+                }
+                self.queue = pool;
+                let first = self.queue[0];
+                self.start(first, 0.)?;
             }
             Command::Pause => self.pause()?,
             Command::Resume => {
@@ -1225,6 +1336,7 @@ pub fn spawn(
             art: std::collections::HashMap::new(),
             art_order: std::collections::VecDeque::new(),
             thumbnails: std::collections::VecDeque::new(),
+            card_art: std::collections::HashMap::new(),
             queue,
             current,
             position,
@@ -1565,7 +1677,17 @@ fn decode_cover(path: &str) -> Option<image::RgbaImage> {
     decode(&data)
 }
 
+/// Square cover for a playlist card, 256 px with its corner radius baked in.
+fn card_cover(path: &str) -> Option<Art> {
+    square_tile(path, 256, 16)
+}
+
 pub(crate) fn row_cover(path: &str) -> Option<Art> {
+    square_tile(path, 64, 11)
+}
+
+/// Centre-cropped square artwork at `side` px with rounded corners.
+fn square_tile(path: &str, side: u32, radius: u32) -> Option<Art> {
     let decoded = decode_cover(path)?;
     let span = decoded.width().min(decoded.height());
     let square = image::imageops::crop_imm(
@@ -1577,11 +1699,11 @@ pub(crate) fn row_cover(path: &str) -> Option<Art> {
     );
     let mut tile = image::imageops::resize(
         &square.to_image(),
-        64,
-        64,
+        side,
+        side,
         image::imageops::FilterType::Triangle,
     );
-    rounded_alpha(&mut tile, 11);
+    rounded_alpha(&mut tile, radius);
     Some(Art::from(tile))
 }
 
