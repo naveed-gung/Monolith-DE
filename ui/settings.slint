@@ -83,7 +83,6 @@ export component SettingsPage inherits Rectangle {
     in property <float> tool-progress;
     in property <string> tool-status;
     in property <string> download-folder;
-    in property <string> data-folder;
     in property <bool> downloading;
     callback hide-to-tray;
     callback import-files(bool);
@@ -229,7 +228,7 @@ export component SettingsPage inherits Rectangle {
                             action-label: "Hide to tray";
                             clicked => { root.hide-to-tray(); }
                         }
-                        Caption { text: "Library data: " + root.data-folder; color: Theme.muted; }
+                        Caption { text: "Library data stays on this device, in Monolith's own app folder."; color: Theme.muted; }
                     }
                 }
                 SectionLabel { text: "DOWNLOADS"; }

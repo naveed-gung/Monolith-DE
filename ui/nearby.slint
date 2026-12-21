@@ -1,7 +1,7 @@
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { NavGlyph } from "glyphs.slint";
-import { Button, ButtonKind, IconButton, Card, Caption, SectionLabel, ProgressBar, TextField } from "controls.slint";
+import { Button, ButtonKind, IconButton, Card, Caption, WrapText, SectionLabel, ProgressBar, TextField } from "controls.slint";
 
 export struct ShareSong {
     index: int,
@@ -313,12 +313,11 @@ component TransportCard inherits Rectangle {
                     overflow: elide;
                     accessible-role: none;
                 }
-                Text {
+                WrapText {
                     min-width: 0px;
                     text: root.subtitle;
                     color: Theme.secondary;
                     font-size: Theme.type-label;
-                    wrap: word-wrap;
                     accessible-role: none;
                 }
             }
@@ -378,13 +377,12 @@ component StepTile inherits Card {
         padding: 14px;
         spacing: 4px;
         SectionLabel { text: root.step; color: Theme.accent; }
-        Text {
+        WrapText {
             min-width: 0px;
             text: root.title;
             color: Theme.foreground;
             font-size: Theme.type-body;
             font-weight: 600;
-            wrap: word-wrap;
         }
         Caption { min-width: 0px; text: root.body; }
     }
@@ -1351,7 +1349,7 @@ export component SharePage inherits FocusScope {
                         Caption {
                             min-width: 0px;
                             horizontal-stretch: 1;
-                            text: "Incoming songs save to: " + SharingState.destination;
+                            text: "Incoming songs save to " + SharingState.destination;
                         }
                     }
                 }

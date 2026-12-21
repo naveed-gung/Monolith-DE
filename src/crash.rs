@@ -49,8 +49,11 @@ pub fn headline(payload: &str) -> String {
 pub fn report(payload: &str) -> String {
     let mut text = format!("Monolith {VERSION} stopped unexpectedly.\n\n");
     let _ = writeln!(text, "```\n{}\n```", payload.trim());
-    if let Some(path) = log_path() {
-        let _ = writeln!(text, "\nA copy was written to {}.", path.display());
+    if log_path().is_some() {
+        let _ = writeln!(
+            text,
+            "\nA copy was written to crash.log in Monolith's install folder."
+        );
     }
     text
 }

@@ -746,10 +746,20 @@ export component Card inherits Rectangle {
     border-color: Theme.border;
 }
 
-export component Caption inherits Text {
+// Word-wrapped text whose height survives nested layouts. Slint sizes a wrapped
+// Text that sits a layout or two deep (inside a card in a row, or a card whose
+// layout nests) at one line, so the second line ran into the card's padding.
+// The estimate only applies once the text needs two or more lines, so
+// single-line labels keep their natural height.
+export component WrapText inherits Text {
+    wrap: word-wrap;
+    private property <int> estimated-lines: self.width > 0px ? ceil(self.preferred-width * 1.06 / self.width) : 1;
+    min-height: self.estimated-lines > 1 ? self.estimated-lines * self.font-size * 1.3 : 0px;
+}
+
+export component Caption inherits WrapText {
     color: Theme.secondary;
     font-size: Theme.type-label;
-    wrap: word-wrap;
 }
 
 export component SectionLabel inherits Text {

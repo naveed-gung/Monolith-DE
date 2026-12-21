@@ -1047,7 +1047,7 @@ impl Sharing {
                     *sel.borrow_mut() = ids;
                     ui.set_selected_count(count);
                     ui.set_batch(count > 1);
-                    ui.set_destination(app.get_download_folder());
+                    ui.set_destination(app.get_download_folder_label());
                     ui.set_method(0);
                     ui.set_song_query("".into());
                     ui.set_incoming(false);

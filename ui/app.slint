@@ -89,7 +89,8 @@ export component AppWindow inherits Window {
     in property <float> tool-progress <=> shell.tool-progress;
     in property <string> tool-status <=> shell.tool-status;
     in property <string> download-folder <=> shell.download-folder;
-    in property <string> data-folder <=> shell.data-folder;
+    // What the interface shows for the download folder; never a full OS path.
+    in property <string> download-folder-label <=> shell.download-folder-label;
     in property <string> download-status <=> shell.download-status;
     in property <string> download-history <=> shell.download-history;
     in property <float> download-progress <=> shell.download-progress;

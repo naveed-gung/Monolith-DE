@@ -24,7 +24,8 @@ enum Action {
 /// Push the detection result onto the two settings properties for `tool`.
 pub fn report(ui: &AppWindow, tool: Tool, found: Option<&tools::Found>) {
     let text = match found {
-        Some(f) => format!("Found: {} · {}", f.path.display(), f.version),
+        Some(f) if f.managed => format!("Installed by Monolith · {}", f.version),
+        Some(f) => format!("Found on this device · {}", f.version),
         None => format!("{} is not installed.", tool.label()),
     };
     let managed = found.is_some_and(|f| f.managed);

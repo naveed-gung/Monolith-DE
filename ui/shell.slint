@@ -73,7 +73,7 @@ export component AppShell inherits FocusScope {
     in property <float> tool-progress;
     in property <string> tool-status;
     in property <string> download-folder: "Not selected";
-    in property <string> data-folder;
+    in property <string> download-folder-label: "Not selected";
     in property <string> download-status: "Paste a YouTube or YouTube Music link.";
     in property <string> download-history;
     in property <float> download-progress: 0;
@@ -298,6 +298,10 @@ export component AppShell inherits FocusScope {
     private property <bool> reveal: true;
     private property <bool> resetting: false;
     changed page => {
+        // The worker filters Songs differently (the whole library, never the
+        // open collection), so it must hear about every page switch, not
+        // only the page the window opened on.
+        root.page-changed(root.page);
         if root.page != 5 { SharingState.close(); }
         root.selecting = false; root.clear-selection();
         root.resetting = true;
@@ -541,7 +545,7 @@ export component AppShell inherits FocusScope {
                                 tour-kind: root.guide-open ? root.guide-kind : -1;
                                 tour-area-changed(area) => { root.downloads-target = area; }
                                 compact: root.rail;
-                                download-folder: root.download-folder;
+                                download-folder: root.download-folder-label;
                                 download-status: root.download-status;
                                 download-history: root.download-history;
                                 download-progress: root.download-progress;
@@ -582,8 +586,7 @@ export component AppShell inherits FocusScope {
                                 tool-busy: root.tool-busy;
                                 tool-progress: root.tool-progress;
                                 tool-status: root.tool-status;
-                                download-folder: root.download-folder;
-                                data-folder: root.data-folder;
+                                download-folder: root.download-folder-label;
                                 downloading: root.downloading;
                                 hide-to-tray => { root.hide-to-tray(); }
                                 import-files(folder) => { root.import-files(folder); }

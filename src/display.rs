@@ -320,8 +320,65 @@ impl Display {
     }
 }
 
+/// A folder as the interface names it: its last two parts, such as
+/// "Music › Monolith". The interface never shows a drive letter, user name or
+/// full Windows or Linux path; the stored path stays untouched.
+pub fn folder_label(path: &str) -> String {
+    let path = std::path::Path::new(path);
+    let relative = dirs::home_dir().and_then(|home| {
+        path.strip_prefix(home)
+            .ok()
+            .map(std::path::Path::to_path_buf)
+    });
+    let parts: Vec<String> = relative
+        .as_deref()
+        .unwrap_or(path)
+        .components()
+        .filter_map(|c| match c {
+            std::path::Component::Normal(part) => Some(part.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect();
+    if parts.is_empty() {
+        return if relative.is_some() {
+            "Home folder".into()
+        } else {
+            String::new()
+        };
+    }
+    parts[parts.len().saturating_sub(2)..].join(" › ")
+}
+
+/// A file as the interface names it: the name alone, never its folder.
+pub fn file_label(path: &str) -> String {
+    std::path::Path::new(path)
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn folder_labels_hide_os_paths() {
+        let home = dirs::home_dir().unwrap();
+        let music = home.join("Music").join("Monolith");
+        assert_eq!(
+            super::folder_label(&music.to_string_lossy()),
+            "Music › Monolith"
+        );
+        assert_eq!(
+            super::folder_label(&home.join("Music").to_string_lossy()),
+            "Music"
+        );
+        assert_eq!(super::folder_label(&home.to_string_lossy()), "Home folder");
+        assert_eq!(
+            super::folder_label("/mnt/data/media/songs"),
+            "media › songs"
+        );
+        assert_eq!(super::folder_label(""), "");
+        assert_eq!(super::file_label("/home/a/Music/song.flac"), "song.flac");
+    }
+
     use super::*;
 
     fn d(title: &str, artist: &str, album: &str) -> Display {

@@ -700,16 +700,16 @@ impl Worker {
         let file = std::fs::File::open(&t.path).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
                 let title = t.title.clone();
-                let path = t.path.clone();
+                let file = monolith_desktop::display::file_label(&t.path);
                 update(&self.ui, move |u| {
                     u.set_unavailable_title(title.into());
-                    u.set_unavailable_path(path.into());
+                    u.set_unavailable_path(file.into());
                     u.set_unavailable_track_id(id as i32);
                 });
                 format!(
-                    "\"{}\" is unavailable. Restore the file or import its new folder. Saved path: {}",
+                    "\"{}\" is unavailable. Restore the file or import its new folder. Missing file: {}",
                     t.title,
-                    t.path
+                    monolith_desktop::display::file_label(&t.path)
                 )
             } else {
                 format!("Cannot open \"{}\": {error}", t.title)
@@ -1190,6 +1190,9 @@ impl Worker {
                 update(&self.ui, move |u| {
                     u.set_downloader_path(downloader.into());
                     u.set_ffmpeg_path(ffmpeg.into());
+                    u.set_download_folder_label(
+                        monolith_desktop::display::folder_label(&folder).into(),
+                    );
                     u.set_download_folder(folder.into());
                 });
             }
@@ -1464,7 +1467,12 @@ pub fn spawn(
                                 );
                                 let _ = state.refresh();
                                 match (import, history) {
-                                    (Ok(_), Ok(_)) => format!("Saved: {}", path.display()),
+                                    (Ok(_), Ok(_)) => format!(
+                                        "Saved: {}",
+                                        monolith_desktop::display::file_label(
+                                            &path.to_string_lossy()
+                                        )
+                                    ),
                                     (Err(e), _) => {
                                         format!("File saved; library update failed: {e}")
                                     }

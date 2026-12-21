@@ -125,8 +125,8 @@ fn run() -> Result<()> {
     app.set_glass_available(cfg!(windows));
     app.set_downloader_path(downloader.into());
     app.set_ffmpeg_path(ffmpeg.into());
+    app.set_download_folder_label(monolith_desktop::display::folder_label(&downloads).into());
     app.set_download_folder(downloads.into());
-    app.set_data_folder(data.to_string_lossy().as_ref().into());
     app.set_theme_hint(show_theme_hint);
     if first_run {
         // The opening tour walks the app rather than parking on one page, so
