@@ -27,6 +27,16 @@ const YTDLP_EXE: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/downlo
 const YTDLP_SUMS: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS";
 const FFMPEG_ZIP: &str = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip";
 const FFMPEG_SUM: &str = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256";
+/// Plain-text version of the current release build ("9.1").
+const FFMPEG_VERSION: &str = "https://www.gyan.dev/ffmpeg/builds/release-version";
+
+/// What an install call did, so Settings can say it instead of guessing.
+pub enum Outcome {
+    /// A new copy went in. `previous` is the managed version it replaced.
+    Installed { previous: Option<String> },
+    /// The managed copy already is the newest release; nothing was downloaded.
+    UpToDate,
+}
 
 /// `<hex>  <name>` lines (yt-dlp) or a bare digest (gyan.dev).
 fn checksum_for(body: &[u8], name: &str) -> Result<String> {
@@ -229,30 +239,80 @@ fn install_ffmpeg(
     Ok(())
 }
 
-/// Download and install `tool` into the managed folder, then re-probe it so
-/// the caller can show the version it actually got.
+/// Small metadata file as text, bounded like every other fetch.
+fn fetch_text(url: &str, cancelled: &AtomicBool) -> Result<String> {
+    let file = tempfile::NamedTempFile::new()?;
+    updates::curl(url, file.path(), METADATA_LIMIT, cancelled, &mut |_| {}, "")?;
+    Ok(String::from_utf8(fs::read(file.path())?).map_err(|_| "Version file is not text.")?)
+}
+
+/// Whether the managed copy at `current` already is the newest release,
+/// decided from published metadata only. yt-dlp: its digest matches the one
+/// the latest release lists. FFmpeg: its version equals gyan.dev's
+/// release-version.
+fn up_to_date(tool: Tool, current: &Path, installed: &str, cancelled: &AtomicBool) -> Result<bool> {
+    match tool {
+        Tool::YtDlp => {
+            let sums = fetch_text(YTDLP_SUMS, cancelled)?;
+            Ok(updates::sha256(current)? == checksum_for(sums.as_bytes(), "yt-dlp.exe")?)
+        }
+        Tool::Ffmpeg => {
+            let latest = fetch_text(FFMPEG_VERSION, cancelled)?;
+            let latest = latest.trim();
+            let plausible = !latest.is_empty()
+                && latest.len() <= 16
+                && latest.bytes().all(|b| b.is_ascii_digit() || b == b'.');
+            Ok(plausible && latest == installed)
+        }
+    }
+}
+
+/// Download and install `tool` into the managed folder, replacing the old
+/// managed copy, then re-probe it so the caller shows the version it really
+/// got. A managed copy that already is the newest release is left alone.
 pub fn install(
     tool: Tool,
     cancelled: &AtomicBool,
     mut progress: impl FnMut(f32, String),
-) -> Result<tools::Found> {
+) -> Result<(tools::Found, Outcome)> {
     if !cfg!(windows) {
         let label = tool.label();
         return Err(format!("Install {label} with your system package manager.").into());
     }
     let dir = tools::managed_dir().ok_or("No folder for managed tools.")?;
     fs::create_dir_all(&dir)?;
+    let target = dir.join(tool.file());
+    let found = |version: String| tools::Found {
+        path: target.clone(),
+        managed: true,
+        version,
+    };
+    let previous = target
+        .is_file()
+        .then(|| tools::probe(tool, &target))
+        .flatten();
+    if let Some(installed) = &previous {
+        progress(0., "Checking for a newer version…".into());
+        // A failed check is not fatal: fall through and reinstall.
+        if up_to_date(tool, &target, installed, cancelled).unwrap_or(false) {
+            progress(100., format!("{} is up to date.", tool.label()));
+            return Ok((found(installed.clone()), Outcome::UpToDate));
+        }
+    }
+    if cancelled.load(Ordering::Relaxed) {
+        return Err("Download cancelled.".into());
+    }
     match tool {
         Tool::YtDlp => install_ytdlp(&dir, cancelled, &mut progress)?,
         Tool::Ffmpeg => install_ffmpeg(&dir, cancelled, &mut progress)?,
     }
-    tools::detect(tool, &dir.join(tool.file()).to_string_lossy()).ok_or_else(|| {
+    let version = tools::probe(tool, &target).ok_or_else(|| {
         format!(
             "{} installed but did not answer its version check.",
             tool.label()
         )
-        .into()
-    })
+    })?;
+    Ok((found(version), Outcome::Installed { previous }))
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@
 use crate::{AppWindow, controller::Command};
 use monolith_desktop::{
     tools::{self, Tool},
-    toolsetup,
+    toolsetup::{self, Outcome},
 };
 use slint::ComponentHandle;
 use std::{
@@ -44,6 +44,21 @@ pub fn report(ui: &AppWindow, tool: Tool, found: Option<&tools::Found>) {
     }
 }
 
+/// One line saying what an install actually did.
+fn outcome_text(tool: Tool, version: &str, outcome: &Outcome) -> String {
+    let label = tool.label();
+    match outcome {
+        Outcome::UpToDate => format!("{label} is already up to date · {version}"),
+        Outcome::Installed {
+            previous: Some(old),
+        } if old != version => format!("{label} updated · {old} → {version}"),
+        Outcome::Installed { previous: Some(_) } => format!("{label} reinstalled · {version}"),
+        Outcome::Installed { previous: None } => {
+            format!("{label} {version} installed. Monolith now uses this copy.")
+        }
+    }
+}
+
 pub struct Tools {
     tx: mpsc::Sender<Action>,
     cancelled: Arc<AtomicBool>,
@@ -77,10 +92,8 @@ impl Tools {
                 let commands = commands.clone();
                 let _ = weak.upgrade_in_event_loop(move |ui| {
                     match found {
-                        Ok(found) => {
-                            ui.set_tool_status(
-                                format!("{} ready: {}", tool.label(), found.version).into(),
-                            );
+                        Ok((found, outcome)) => {
+                            ui.set_tool_status(outcome_text(tool, &found.version, &outcome).into());
                             let _ = commands.send(Command::Save(
                                 tool.setting_key().into(),
                                 found.path.to_string_lossy().into_owned(),
@@ -105,6 +118,7 @@ impl Tools {
             }
             start_cancel.store(false, Ordering::Relaxed);
             if let Some(ui) = start_weak.upgrade() {
+                ui.set_tool_active(index);
                 ui.set_tool_busy(true);
                 ui.set_tool_progress(0.);
                 ui.set_tool_status("Preparing download…".into());

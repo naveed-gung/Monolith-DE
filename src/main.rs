@@ -123,6 +123,7 @@ fn run() -> Result<()> {
     app.set_light(light);
     app.set_rail_collapsed(rail_collapsed);
     app.set_glass_available(cfg!(windows));
+    app.set_tool_installs(cfg!(windows));
     app.set_downloader_path(downloader.into());
     app.set_ffmpeg_path(ffmpeg.into());
     app.set_download_folder_label(monolith_desktop::display::folder_label(&downloads).into());

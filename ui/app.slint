@@ -87,6 +87,8 @@ export component AppWindow inherits Window {
     in property <bool> ffmpeg-managed <=> shell.ffmpeg-managed;
     in property <bool> tool-busy <=> shell.tool-busy;
     in property <float> tool-progress <=> shell.tool-progress;
+    in property <int> tool-active <=> shell.tool-active;
+    in property <bool> tool-installs <=> shell.tool-installs;
     in property <string> tool-status <=> shell.tool-status;
     in property <string> download-folder <=> shell.download-folder;
     // What the interface shows for the download folder; never a full OS path.

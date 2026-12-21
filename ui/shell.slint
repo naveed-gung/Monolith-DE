@@ -71,6 +71,8 @@ export component AppShell inherits FocusScope {
     in property <bool> ffmpeg-managed;
     in property <bool> tool-busy;
     in property <float> tool-progress;
+    in property <int> tool-active: -1;
+    in property <bool> tool-installs;
     in property <string> tool-status;
     in property <string> download-folder: "Not selected";
     in property <string> download-folder-label: "Not selected";
@@ -585,6 +587,8 @@ export component AppShell inherits FocusScope {
                                 ffmpeg-managed: root.ffmpeg-managed;
                                 tool-busy: root.tool-busy;
                                 tool-progress: root.tool-progress;
+                                tool-active: root.tool-active;
+                                tool-installs: root.tool-installs;
                                 tool-status: root.tool-status;
                                 download-folder: root.download-folder-label;
                                 downloading: root.downloading;

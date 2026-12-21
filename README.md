@@ -23,7 +23,16 @@
 
 <p align="center"><img src="docs/img/library.png" width="1000" alt="Monolith Desktop library with coral controls and sidebar navigation"></p>
 
-Monolith Desktop is a native, privacy-first desktop music player for your own audio files — built in Rust with Slint — where importing simply indexes paths and metadata into a local SQLite library without moving, modifying, or uploading anything, offering automatic folder watching, favorites and playlists with M3U/PLS support, local search and sorting, full playback with seek, shuffle, volume and artwork, optional downloads via your own yt-dlp/FFmpeg, secure Wi-Fi and Bluetooth sharing with explicit approval, and a quiet coral interface with dark/light modes, guided tour, and Windows media-key, tray and acrylic integration, with no account, cloud sync, or telemetry.
+Monolith Desktop is a native, privacy-first desktop music player for your own audio files — built in Rust with Slint — where importing simply indexes paths and metadata into a local SQLite library without moving, modifying, or uploading anything, offering automatic folder watching, favorites and playlists with M3U/PLS support, local search and sorting, full playback with seek, shuffle, volume and artwork, optional downloads via yt-dlp/FFmpeg (your own copies, or ones Monolith installs and verifies), secure Wi-Fi and Bluetooth sharing with explicit approval, and a quiet crimson interface with dark/light modes, guided tour, and Windows media-key, tray and acrylic integration, with no account, cloud sync, or telemetry.
+
+### What's new in 0.7.6
+
+- **Crimson re-skin** with a playlists grid, cleaner track titles and new keyboard shortcuts.
+- **Songs shows the whole library** straight away; it no longer stays empty until Library is opened first.
+- **No OS paths in the interface.** Share, Downloads, Settings, the missing-file dialog, status messages and crash reports show short folder/file labels (`Music › Monolith`) instead of full Windows or Linux paths.
+- **Wrapped text fits.** Multi-line descriptions on the Share page and cards no longer clip or overlap.
+- **Connect by IP.** The Wi-Fi Sharing header shows this device's local address for peers that cannot discover it automatically.
+- **Download helpers fixed (Windows).** Each helper row in Settings → Downloads shows its own progress and result, so a yt-dlp update no longer appears under FFmpeg. **Update** checks first and says *already up to date* instead of downloading the same version again. **Install** replaces a system-found copy with Monolith's own verified one and switches Settings to it; the old Monolith copy is removed after the swap. Versions display short (`2026.12.12`, `8.1`).
 
 ## Preview
 
@@ -69,7 +78,7 @@ are not evidence of audio playback. Linux appearance has not been captured yet.
 | **Songs and search** | Sort by title, artist, album or added order. Local search responds after a short typing debounce. |
 | **Selection and sharing** | Select songs with checkboxes, then share a batch, add to a playlist, create a populated playlist or remove entries after confirmation. Library and Songs offer a Share icon with Monolith app and Bluetooth options. |
 | **Playback** | Click a song's artwork, title, details or row to play/pause. Favorites and playlist actions stay separate. Click the player’s song name or artwork to expand it. Local covers, seek, volume, shuffle and repeat work in the compact bar and expanded player. |
-| **Downloads** | Explicit transfers through a user-selected yt-dlp executable. Real progress, cancellation and history; tools are not bundled. |
+| **Downloads** | Explicit transfers through yt-dlp. Real progress, cancellation and history. On Windows, Settings can install, update and verify yt-dlp and FFmpeg for you; tools are never bundled in the installer. |
 | **Appearance** | Dark, light and system modes, consistent outline icons, quiet hover transitions, visible keyboard focus and adaptive navigation. Windows motion preference is respected. |
 | **Guided tour** | Help always starts at Library. Every tab has three steps with its own 1/3–3/3 counter. Bubbles follow controls scrolled into view; the highlighted control stays bright, while all page input stays blocked. Empty music tabs show a labelled, disabled example song during the tour only. Close or Escape ends the tour. |
 | **Windows integration** | Media controls, tray support that preserves your player and window size, optional acrylic, and a per-user installer. |
@@ -148,10 +157,26 @@ portal dialogs, package generation and platform differences.
 
 ### Optional download tools
 
-Select your installed yt-dlp executable in Settings. YouTube extraction can also
-require a supported JavaScript runtime and yt-dlp EJS support. MP3 conversion needs
-FFmpeg on `PATH`. Tools are external and are not installed automatically. Save only
-content you own or have permission to download.
+Settings → Downloads finds yt-dlp and FFmpeg in this order: the copy you chose,
+Monolith's own tools folder, `PATH`, then WinGet/Scoop/Chocolatey folders. Use
+**Choose** to point at any executable.
+
+On Windows each row also offers:
+
+- **Download** — nothing found: fetch the official build.
+- **Install** — a system copy was found (for example WinGet's FFmpeg): install
+  Monolith's own copy and use it instead. The system copy is left alone; remove it
+  with its own package manager (`winget uninstall Gyan.FFmpeg`) if you no longer want it.
+- **Update** — Monolith's copy: check first. yt-dlp compares its SHA-256 with the
+  release's `SHA2-256SUMS`; FFmpeg compares with gyan.dev's `release-version`. If
+  current, it says *already up to date* and downloads nothing. Otherwise the new
+  copy is verified, swapped in, the old one removed, and Settings switched to it.
+
+Downloads come only from the official yt-dlp GitHub release and gyan.dev, over
+HTTPS, size-capped, checksum-verified and cancellable. Progress and the result
+appear under the row you pressed. YouTube extraction can also require a supported
+JavaScript runtime and yt-dlp EJS support. Save only content you own or have
+permission to download.
 
 ## GitHub builds and updates
 
@@ -165,7 +190,12 @@ There are no embedded GitHub credentials or automatic downloads.
 Releases are public: the in-app updater reads the latest published GitHub release.
 The workflow skips all jobs if the repository is ever made private.
 
-The [desktop workflow](.github/workflows/desktop-build.yml) builds the Windows
+**Windows release builds are made locally**, not on CI: the
+[desktop workflow](.github/workflows/desktop-build.yml) is currently disabled in
+GitHub Actions because its Windows runs kept failing. The release steps are
+`cargo build --release --locked`, the installer build with `MONOLITH_PLAYER_EXE`
+set, `tools/package-metadata.py`, then `gh release upload --clobber`. When
+re-enabled, the workflow builds the Windows
 setup on a standard public Windows runner for pull requests, manual dispatch,
 version tags and versioned `release/v*` branches, while accepting a locally built
 native Linux `.deb` directly on `release/v*` staging pushes. Pushes to `main`

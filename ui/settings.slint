@@ -47,6 +47,25 @@ component SettingRow inherits Rectangle {
     }
 }
 
+// Download progress and the result line for one helper, shown under its row.
+component ToolProgress {
+    in property <bool> busy;
+    in property <float> progress;
+    in property <string> status;
+    callback cancel();
+    VerticalLayout {
+        spacing: 8px;
+        padding-bottom: 12px;
+        if root.busy: ProgressBar { progress: root.progress / 100; }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: stretch;
+            Caption { horizontal-stretch: 1; vertical-alignment: center; text: root.status; }
+            if root.busy: Button { text: "Cancel"; clicked => { root.cancel(); } }
+        }
+    }
+}
+
 export component SettingsPage inherits Rectangle {
     in property <bool> compact;
     in property <int> tour-kind: -1;
@@ -82,6 +101,11 @@ export component SettingsPage inherits Rectangle {
     in property <bool> tool-busy;
     in property <float> tool-progress;
     in property <string> tool-status;
+    // Which helper the progress belongs to (0 yt-dlp, 1 FFmpeg, -1 none), so
+    // it sits under that row instead of always under the last one.
+    in property <int> tool-active: -1;
+    // Managed installs exist on Windows only; Linux uses the package manager.
+    in property <bool> tool-installs;
     in property <string> download-folder;
     in property <bool> downloading;
     callback hide-to-tray;
@@ -241,12 +265,16 @@ export component SettingsPage inherits Rectangle {
                             value: root.ytdlp-info;
                             action: "Choose";
                             action-label: "Choose yt-dlp executable";
-                            action2: root.ytdlp-managed ? "Update" : (root.ytdlp-found ? "" : "Download");
-                            action2-label: root.ytdlp-managed ? "Update the managed yt-dlp" : "Download yt-dlp from its official release";
+                            action2: !root.tool-installs ? "" : root.ytdlp-managed ? "Update" : (root.ytdlp-found ? "Install" : "Download");
+                            action2-label: root.ytdlp-managed ? "Update the managed yt-dlp" : root.ytdlp-found ? "Install Monolith's own yt-dlp and use it" : "Download yt-dlp from its official release";
                             enabled: !root.downloading && !root.tool-busy;
                             enabled2: !root.downloading && !root.tool-busy;
                             clicked => { root.choose-downloader(); }
                             clicked2 => { root.install-tool(0); }
+                        }
+                        if root.tool-active == 0 && (root.tool-busy || root.tool-status != ""): ToolProgress {
+                            busy: root.tool-busy; progress: root.tool-progress; status: root.tool-status;
+                            cancel => { root.cancel-tool(); }
                         }
                         Rectangle { height: 1px; background: Theme.border; }
                         SettingRow {
@@ -254,22 +282,16 @@ export component SettingsPage inherits Rectangle {
                             value: root.ffmpeg-info;
                             action: "Choose";
                             action-label: "Choose ffmpeg executable";
-                            action2: root.ffmpeg-managed ? "Update" : (root.ffmpeg-found ? "" : "Download");
-                            action2-label: root.ffmpeg-managed ? "Update the managed FFmpeg" : "Download FFmpeg from an official build";
+                            action2: !root.tool-installs ? "" : root.ffmpeg-managed ? "Update" : (root.ffmpeg-found ? "Install" : "Download");
+                            action2-label: root.ffmpeg-managed ? "Update the managed FFmpeg" : root.ffmpeg-found ? "Install Monolith's own FFmpeg and use it" : "Download FFmpeg from an official build";
                             enabled: !root.downloading && !root.tool-busy;
                             enabled2: !root.downloading && !root.tool-busy;
                             clicked => { root.choose-ffmpeg(); }
                             clicked2 => { root.install-tool(1); }
                         }
-                        if root.tool-busy || root.tool-status != "": VerticalLayout {
-                            spacing: 8px;
-                            if root.tool-busy: ProgressBar { progress: root.tool-progress / 100; }
-                            HorizontalLayout {
-                                spacing: 10px;
-                                cross-axis-alignment: center;
-                                Caption { horizontal-stretch: 1; text: root.tool-status; }
-                                if root.tool-busy: Button { text: "Cancel"; clicked => { root.cancel-tool(); } }
-                            }
+                        if root.tool-active == 1 && (root.tool-busy || root.tool-status != ""): ToolProgress {
+                            busy: root.tool-busy; progress: root.tool-progress; status: root.tool-status;
+                            cancel => { root.cancel-tool(); }
                         }
                         Rectangle { height: 1px; background: Theme.border; }
                         SettingRow {

@@ -191,6 +191,8 @@ mod updates {
 }
 
 // Shared download/verify/install for yt-dlp and FFmpeg. See `src/toolsetup.rs`.
+// The installer only checks for errors; the outcome detail is for Settings.
+#[allow(dead_code)]
 #[path = "../../src/toolsetup.rs"]
 mod toolsetup;
 

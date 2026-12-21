@@ -57,7 +57,7 @@ pub struct Found {
     pub path: PathBuf,
     /// Inside `managed_dir()` — installed by Monolith, so it may be updated.
     pub managed: bool,
-    /// First line of the version output, bounded.
+    /// Short version from the first output line (`2026.12.12`, `8.1`).
     pub version: String,
 }
 
@@ -117,7 +117,29 @@ pub fn probe(tool: Tool, exe: &Path) -> Option<String> {
         .read_to_string(&mut out)
         .ok()?;
     let line = out.lines().next()?.trim();
-    (!line.is_empty()).then(|| line.chars().take(80).collect())
+    (!line.is_empty()).then(|| short_version(line))
+}
+
+/// The bare version from a helper's first output line. yt-dlp prints only its
+/// version; FFmpeg prints "ffmpeg version 8.1-full_build-www.gyan.dev
+/// Copyright (c) …", which is noise in Settings and cannot be compared.
+pub fn short_version(line: &str) -> String {
+    let token = match line.split_once("version ") {
+        Some((_, rest)) => rest.split_whitespace().next().unwrap_or(rest),
+        None => line.trim(),
+    };
+    let numeric: String = token
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '.')
+        .collect();
+    let numeric = numeric.trim_end_matches('.');
+    if numeric.contains('.') {
+        numeric.to_owned()
+    } else {
+        // Git snapshots ("N-118000-gabc123-www.gyan.dev"): keep the build id.
+        let build = token.split("-www.").next().unwrap_or(token);
+        build.chars().take(24).collect()
+    }
 }
 
 /// Directories a package manager might own, checked after PATH. Windows only:
@@ -247,6 +269,25 @@ mod tests {
         // A bogus saved path must not shadow a real detection and must not crash.
         let _ = detect(Tool::YtDlp, "C:/no/such/yt-dlp.exe");
         let _ = detect(Tool::Ffmpeg, "");
+    }
+    #[test]
+    fn versions_are_short_and_comparable() {
+        assert_eq!(short_version("2026.12.12"), "2026.12.12");
+        assert_eq!(
+            short_version(
+                "ffmpeg version 8.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+            ),
+            "8.1"
+        );
+        assert_eq!(
+            short_version("ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright"),
+            "9.1"
+        );
+        assert_eq!(
+            short_version("ffmpeg version N-118000-gabc123-www.gyan.dev Copyright"),
+            "N-118000-gabc123"
+        );
+        assert_eq!(short_version("ffmpeg version 7.1.1 Copyright"), "7.1.1");
     }
     #[test]
     fn managed_dir_lives_under_local_app_data() {
