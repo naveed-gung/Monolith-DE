@@ -326,7 +326,9 @@ pub fn discover(cancel: &AtomicBool, own: Option<&Listener>) -> Result<Vec<Peer>
 }
 /// IPv4 address of the interface that routes off-host. `connect` on UDP only
 /// picks a route; no packet is sent, so this works offline on a LAN too.
-fn primary_ipv4() -> Option<Ipv4Addr> {
+/// Also shown on the Share screen so a phone can "Connect by IP" when
+/// broadcast discovery is filtered (VPN adapters, AP isolation of broadcast).
+pub fn primary_ipv4() -> Option<Ipv4Addr> {
     let probe = UdpSocket::bind("0.0.0.0:0").ok()?;
     probe.connect("8.8.8.8:80").ok()?;
     match probe.local_addr().ok()?.ip() {

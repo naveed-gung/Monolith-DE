@@ -168,9 +168,13 @@ fn arm_lan(
             } else {
                 String::new()
             };
+            let address = lan::primary_ipv4()
+                .map(|ip| ip.to_string())
+                .unwrap_or_default();
             update(ui, move |u| {
                 u.set_receiving_name(name.into());
                 u.set_receiving_port(port_str.into());
+                u.set_receiving_address(address.into());
             });
             *listener = Some(Server::App(server));
             None
@@ -179,6 +183,7 @@ fn arm_lan(
             update(ui, |u| {
                 u.set_receiving_name("".into());
                 u.set_receiving_port("".into());
+                u.set_receiving_address("".into());
             });
             Some(format!(
                 "Other devices can't find this one right now ({e}). You can still send."
@@ -495,6 +500,7 @@ impl Sharing {
                         Some(Server::App(_)) => update(&weak, |u| {
                             u.set_receiving_name("".into());
                             u.set_receiving_port("".into());
+                            u.set_receiving_address("".into());
                         }),
                         None => {}
                     }
@@ -566,6 +572,7 @@ impl Sharing {
                                 update(&weak, |u| {
                                     u.set_receiving_name("".into());
                                     u.set_receiving_port("".into());
+                                    u.set_receiving_address("".into());
                                 });
                             }
 
@@ -1054,6 +1061,7 @@ impl Sharing {
                     ui.set_listening(false);
                     ui.set_receiving_name("".into());
                     ui.set_receiving_port("".into());
+                    ui.set_receiving_address("".into());
                     ui.set_status_error(false);
                     is_closed.store(false, Ordering::Release);
                     start(refresh_action(&app), &sender, &active, &ui);

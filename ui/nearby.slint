@@ -1047,6 +1047,8 @@ export global SharingState {
     in-out property <bool> batch;
     in-out property <string> receiving-name;
     in-out property <string> receiving-port;
+    // This PC's LAN IPv4, for the phone's "Connect by IP" fallback.
+    in-out property <string> receiving-address;
     callback choose-method(int);
     in-out property <bool> busy;
     in-out property <bool> listening;
@@ -1390,6 +1392,13 @@ export component SharePage inherits FocusScope {
                             color: Theme.foreground;
                             font-size: Theme.type-heading;
                             font-weight: 700;
+                            overflow: elide;
+                        }
+                        if SharingState.receiving-address != "": Text {
+                            min-width: 0px;
+                            text: "Not showing up? On the phone: Connect by IP → " + SharingState.receiving-address;
+                            color: Theme.muted;
+                            font-size: Theme.type-caption;
                             overflow: elide;
                         }
                     }
